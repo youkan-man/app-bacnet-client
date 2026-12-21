@@ -16,6 +16,10 @@ jobs:
           git remote add origin "https://github.com/$SOURCE_REPO.git"
           git fetch --depth=1 origin "$SOURCE_SHA"
           git checkout --detach FETCH_HEAD
+      - name: Set up Python 3.13
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
       - name: Install immutable core and test client
         run: |
           python3 -m venv .venv

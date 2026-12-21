@@ -1,8 +1,19 @@
 # BACnet Workbench Client
 
-Dockerで動作する、実BACnet/IP通信を行うクライアントです。ブラウザーGUIから機器探索、オブジェクト参照、プロパティ読書き、COV監視、サービス送信、Vendor拡張設定を操作します。
+Dockerで動作する、実BACnet/IP IPv4・IPv6・BACnet/SC通信を行うクライアントです。ブラウザーGUIから機器探索、オブジェクト参照、プロパティ読書き、COV監視、サービス送信、Vendor拡張設定を操作します。
 
 **この版は標準機能の全実装・BTL認証済み製品ではありません。** 対応範囲はGUIの「機能カタログ」と共有コアの `docs/COVERAGE.md` に区分しています。送信スキーマが存在することと、受信側のサービス実装・適合試験合格は別です。
+
+## 0.2で追加した操作
+
+ログインとviewer／operator／admin権限、セッション別の書込解除を追加しました。
+「運用サービス」でアラーム取得・確認、週間スケジュールと日付例外、Calendar、
+TrendLogのReadRange、Fileの読書きを操作できます。「保守・証明書」では
+WorkbenchスナップショットとBACnet/SC証明書を管理します。
+スナップショットはBACnet標準のDevice Backup/Restoreプロトコルそのものではありません。
+
+サーバー側の永続File／TrendLog、HMAC監査チェーン、SCハブ切替とIPv6通信は、
+同じ固定コアに含まれます。各機能は相手機器の対応範囲と権限に従います。
 
 ## 起動
 
@@ -46,6 +57,24 @@ COV監視は登録・自動更新・取消しを行い、受信した数値を�
 
 「サービス実行」では、インストール済みスタックのサービススキーマを使用してJSON要求を送信します。確認なしサービスは送信済みと応答確認済みを区別します。書込みタイムアウト時は適用結果が不明です。値を読んで確認し、自動的に再送しないでください。
 
+## BACnet/SC・IPv6
+
+BACnet/SCは `network.transport: "sc"` と安定したVMAC／Device UUID、
+許可CIDR内のprimary／failover WSSハブを指定します。証明書用volume設定は次を利用します。
+
+~~~bash
+docker compose -f compose.yaml -f compose.auth.yaml -f compose.sc.yaml up -d
+~~~
+
+通信停止中にGUIでCSRを作成し、運用CAで署名した証明書とissuerを有効化します。
+秘密鍵はHTTP応答・プロファイル・スナップショットへ含めません。
+TLS 1.3・相互認証を使用し、接続失敗時に平文へフォールバックしません。
+自動CA・本番ハブの配備は行いません。
+
+IPv6は `network.transport: "ipv6"`、`[::1]:47809` のようなアドレスと
+IPv6許可CIDRを設定します。normal nodeを提供しますが、IPv6 BBMD/FDR、
+実ネットワークのmulticast、Docker Desktopの相互運用は未検証です。
+
 ## 個別仕様の拡張
 
 プロファイルの `vendors` でVendor ID、独自Object Type ID（128以上）、独自Property ID（512以上）、プリミティブ型を宣言します。GUIの追加フォームも利用できます。サーバーとクライアントに同じスキーマをロードしてください。
@@ -56,18 +85,33 @@ COV監視は登録・自動更新・取消しを行い、受信した数値を�
 
 本リポジトリはクライアントの起動点、Docker設定、試験を所有します。通信・型検証・GUIの共有コアは `app-bacnet-server` の**不変のコミットSHA**へ固定し、`core.lock.json` と `pyproject.toml` に記録しています。
 
-サーバーのHTTP APIは使用しません。クライアント自身がBACnet/UDPをbindするので、第三者のBACnet機器へ独立して接続できます。
+サーバーのHTTP APIは使用しません。クライアント自身がBACnet/IPのUDPまたはBACnet/SCのTLS接続を確立するので、第三者のBACnet機器へ独立して接続できます。
 
 ## 安全な運用
 
-HTTP APIにログイン機構は含まれていません。初期設定のloopback公開を維持してください。別端末から操作する場合は、認証付きTLSリバースプロキシ、Host/Origin許可設定、ファイアウォールを構成してください。BACnet/UDPや認証なしGUIをインターネットへ公開しないでください。
+初期設定はloopback限定のローカル管理モードです。ログインを有効にするには、
+先にnamed volumeへ管理者を作成してから認証用Composeを起動してください。
+パスワードは対話入力し、イメージ・コマンド引数・Gitに埋め込みません。
 
-Host/Origin検証、JSON専用の変更API、CSRF対策ヘッダー、書込み確認、CIDR制限、非rootコンテナ、読み取り専用rootfsを備えますが、これらはユーザー認証やBACnet/SC暗号化の代替ではありません。ホストネットワークはLinuxを前提とし、Docker Desktopのネットワーク互換性は未検証です。
+~~~bash
+docker compose run --rm client bacnet-account /var/lib/bacnet/users.json admin --role admin
+docker compose -f compose.yaml -f compose.auth.yaml up -d
+~~~
+
+viewerは参照、operatorは通信・書込操作、adminは設定・バックアップ・証明書管理を担当します。
+認証セッションはHttpOnly／SameSite Cookieで保持し、書込解除はセッションごとです。
+アカウント変更後はアプリを再起動して読み直し、既存セッションを失効させます。
+
+非loopbackへHTTPをbindする場合はアカウント設定とSecure Cookieが必須です。
+HTTPSリバースプロキシ、明示的なHost/Origin許可とファイアウォールを構成してください。
+BACnet/UDPや認証なしGUIをインターネットへ公開しないでください。
+
+Host/Origin検証、JSON専用の変更API、CSRF対策ヘッダー、書込み確認、CIDR制限、非rootコンテナ、読み取り専用rootfsを備えますが、認証付き運用でもネットワーク隔離を省略しないでください。ホストネットワークはLinuxを前提とし、Docker Desktopのネットワーク互換性は未検証です。
 
 ## 開発と検証
 
 ~~~bash
-python3 -m venv .venv
+python3.13 -m venv .venv
 . .venv/bin/activate
 pip install -e '.[test]'
 pytest -q
