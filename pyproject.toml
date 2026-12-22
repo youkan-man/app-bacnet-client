@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bacnet-workbench-client"
+version = "0.2.1"
+description = "Independent Docker-hosted BACnet client with a browser operator interface"
+requires-python = ">=3.13"
+dependencies = [
+  "bacnet-workbench-core @ https://github.com/youkan-man/app-bacnet-server/archive/a850facf971b42952d9f988486d9e96f0a1697ce.zip",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=9,<10", "httpx>=0.28,<1"]
+
+[project.scripts]
+bacnet-client = "bacnet_client.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["bacnet_client*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

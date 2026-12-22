@@ -1,0 +1,54 @@
+name: Client validation
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact public commit without credentials
+        env:
+          SOURCE_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          git init .
+          git remote add origin "https://github.com/$SOURCE_REPO.git"
+          git fetch --depth=1 origin "$SOURCE_SHA"
+          git checkout --detach FETCH_HEAD
+      - name: Set up Python 3.13
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
+      - name: Install immutable core and test client
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -e '.[test]'
+          mkdir -p artifacts
+          .venv/bin/pip freeze > artifacts/environment.txt
+          .venv/bin/python -m pytest -q --junitxml=artifacts/pytest.xml
+      - name: Build and exercise independent containers
+        run: |
+          docker build -t bacnet-client:test .
+          for item in client server; do
+            if [ "$item" = client ]; then http=18081; udp=47981; command=bacnet-client; else http=18082; udp=47982; command=bacnet-server; fi
+            docker run -d --name "bacnet-$item-ci" --network host --read-only \
+              --tmpfs /tmp:rw,noexec,nosuid,size=32m \
+              --tmpfs /var/lib/bacnet:rw,noexec,nosuid,uid=10001,gid=10001,size=32m \
+              --cap-drop ALL --security-opt no-new-privileges \
+              -e WORKBENCH_PORT="$http" -e BACNET_AUTOSTART=true \
+              -e BACNET_ADDRESS="127.0.0.1:$udp" bacnet-client:test "$command"
+          done
+          trap 'docker logs bacnet-client-ci > artifacts/client-container.log 2>&1; docker logs bacnet-server-ci > artifacts/server-container.log 2>&1; docker rm -f bacnet-client-ci bacnet-server-ci' EXIT
+          .venv/bin/python scripts/container_pair_check.py
+          test "$(docker exec bacnet-client-ci id -u)" = "10001"
+      - name: Capture tested client source
+        if: always()
+        run: git archive --format=zip HEAD -o artifacts/bacnet-client-source.zip
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bacnet-client-validation
+          path: artifacts/
+          retention-days: 7
