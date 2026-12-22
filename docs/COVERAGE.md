@@ -1,11 +1,11 @@
-# 対応範囲 — 0.4.0
+# 対応範囲 — 0.5.0
 
-固定コア: `e116c91f70b8e0e6cd847398fa1eda120eaa0d1d`
+固定コア: `2223994557b0d3c14e9e0ac645f5c00656b133c7`
 
-- [対応表](https://github.com/youkan-man/app-bacnet-server/blob/e116c91f70b8e0e6cd847398fa1eda120eaa0d1d/docs/COVERAGE.md)
-- [動的接続先](https://github.com/youkan-man/app-bacnet-server/blob/e116c91f70b8e0e6cd847398fa1eda120eaa0d1d/docs/DYNAMIC-CONNECTIONS.md)
-- [MS/TP](https://github.com/youkan-man/app-bacnet-server/blob/e116c91f70b8e0e6cd847398fa1eda120eaa0d1d/docs/MS-TP.md)
-- [運用境界](https://github.com/youkan-man/app-bacnet-server/blob/e116c91f70b8e0e6cd847398fa1eda120eaa0d1d/docs/SECURITY.md)
+- [対応表](https://github.com/youkan-man/app-bacnet-server/blob/2223994557b0d3c14e9e0ac645f5c00656b133c7/docs/COVERAGE.md)
+- [動的接続先](https://github.com/youkan-man/app-bacnet-server/blob/2223994557b0d3c14e9e0ac645f5c00656b133c7/docs/DYNAMIC-CONNECTIONS.md)
+- [MS/TP](https://github.com/youkan-man/app-bacnet-server/blob/2223994557b0d3c14e9e0ac645f5c00656b133c7/docs/MS-TP.md)
+- [運用境界](https://github.com/youkan-man/app-bacnet-server/blob/2223994557b0d3c14e9e0ac645f5c00656b133c7/docs/SECURITY.md)
 
 Web公開先とBACnet側のNIC/宛先は独立です。ログイン・ユーザー権限はありません。
 MS/TPはネイティブ実装を含みますが、物理RS-485や第三者機器の適合試験とは区別します。

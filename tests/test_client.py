@@ -107,3 +107,21 @@ def test_client_common_target_ui_and_no_confirmation_dialogs():
             assert client.get("/api/hosting").status_code==404
             assert client.post("/api/hosting",headers={"X-Workbench-Request":"1"},json={"name":"Not client capability","instance":200009}).status_code==404
     finally:store.close()
+
+
+def test_categorized_workspace_and_unified_connection_editor():
+    store=Store(":memory:",default_profile("client"))
+    try:
+        with TestClient(create_app(Settings(role="client"),store)) as client:
+            html=client.get("/").text
+            for label in ["接続","データ操作","機器機能","保守","開発"]:
+                assert 'aria-label="'+label+'"' in html
+            assert 'id="networkApply"' in html and '保存して接続' in html
+            assert 'id="view-connection-edit"' in html
+            assert 'id="view-object-detail"' in html
+            assert 'id="destinationForm"' not in html
+            assert 'id="destinationSave"' not in html
+            assert 'id="mstpEditor"' not in html
+            assert client.get("/static/workspace.js").status_code==200
+            assert client.get("/static/mstp.js").status_code==404
+    finally:store.close()
