@@ -38,33 +38,36 @@ def test_client_browser_and_api():
         store.close()
 
 
-def test_authenticated_client_viewer_is_read_only(tmp_path):
-    from workbench.auth import password_hash
-    users = tmp_path / "users.json"
-    password = "local-test-only-passphrase"
-    users.write_text(json.dumps({"version": 1, "users": [
-        {"username": "admin", "role": "admin", "password_hash": password_hash(password)},
-        {"username": "viewer", "role": "viewer", "password_hash": password_hash(password)},
-    ]}))
-    settings = Settings(role="client",port=8081,allowed_hosts=("testserver",),users_file=users)
+
+def test_client_allows_configuration_without_accounts():
     store = Store(":memory:",default_profile("client"))
     try:
-        with TestClient(create_app(settings,store)) as client:
-            assert client.get("/api/status").status_code == 401
-            assert client.get("/static/operations.js").status_code == 200
-            response = client.post("/api/auth/login", headers={"X-Workbench-Request":"1"},
-                                   json={"username":"viewer","password":password})
-            assert response.status_code == 200
-            assert client.get("/api/status").json()["role"] == "client"
+        with TestClient(create_app(Settings(role="client",host="0.0.0.0",allowed_hosts=("testserver",)),store)) as client:
             current = client.get("/api/profile").json()
-            assert client.put("/api/profile",headers={"X-Workbench-Request":"1"},json={
-                "expected_revision":current["revision"],"profile":current["profile"],"confirm":"SAVE"
-            }).status_code == 403
+            current["profile"]["device"]["name"] = "Unrestricted client"
+            saved = client.put("/api/profile",headers={"X-Workbench-Request":"1"},json={
+                "expected_revision":current["revision"],"profile":current["profile"],"confirm":"SAVE"})
+            assert saved.status_code == 200
+            assert client.get("/api/backup/export").status_code == 200
+            assert client.get("/api/certificates").status_code == 200
+            assert client.get("/api/audit/verify").json()["valid"]
+            assert not client.cookies
+            assert "set-cookie" not in saved.headers
     finally:
         store.close()
 
 
-def test_non_loopback_requires_accounts():
-    import pytest
-    with pytest.raises(ValueError, match="WORKBENCH_USERS_FILE"):
-        create_app(Settings(role="client",host="0.0.0.0"))
+def test_client_has_no_login_routes_or_overlay():
+    import importlib.util
+    assert not Path("compose.auth.yaml").exists()
+    assert importlib.util.find_spec("workbench.auth") is None
+    store = Store(":memory:",default_profile("client"))
+    try:
+        with TestClient(create_app(Settings(role="client",allowed_hosts=("testserver",)),store)) as client:
+            assert client.get("/api/auth/me").status_code == 404
+            assert client.post("/api/auth/login",headers={"X-Workbench-Request":"1"},json={}).status_code == 404
+            assert "loginScreen" not in client.get("/").text
+            assert "data-role" not in client.get("/").text
+            assert "state.identity" not in client.get("/static/app.js").text
+    finally:
+        store.close()

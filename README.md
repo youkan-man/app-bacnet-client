@@ -6,14 +6,14 @@ Dockerで動作する、実BACnet/IP IPv4・IPv6・BACnet/SC通信を行うク�
 
 ## 0.2で追加した操作
 
-ログインとviewer／operator／admin権限、セッション別の書込解除を追加しました。
+ログイン・アカウント・ユーザー権限はありません。画面を開くとすべての操作を利用できます。
 「運用サービス」でアラーム取得・確認、週間スケジュールと日付例外、Calendar、
 TrendLogのReadRange、Fileの読書きを操作できます。「保守・証明書」では
 WorkbenchスナップショットとBACnet/SC証明書を管理します。
 スナップショットはBACnet標準のDevice Backup/Restoreプロトコルそのものではありません。
 
 サーバー側の永続File／TrendLog、HMAC監査チェーン、SCハブ切替とIPv6通信は、
-同じ固定コアに含まれます。各機能は相手機器の対応範囲と権限に従います。
+同じ固定コアに含まれます。各機能は相手機器の対応範囲と通信仕様に従います。
 
 ## 起動
 
@@ -63,7 +63,7 @@ BACnet/SCは `network.transport: "sc"` と安定したVMAC／Device UUID、
 許可CIDR内のprimary／failover WSSハブを指定します。証明書用volume設定は次を利用します。
 
 ~~~bash
-docker compose -f compose.yaml -f compose.auth.yaml -f compose.sc.yaml up -d
+docker compose -f compose.yaml -f compose.sc.yaml up -d
 ~~~
 
 通信停止中にGUIでCSRを作成し、運用CAで署名した証明書とissuerを有効化します。
@@ -87,26 +87,23 @@ IPv6許可CIDRを設定します。normal nodeを提供しますが、IPv6 BBMD/
 
 サーバーのHTTP APIは使用しません。クライアント自身がBACnet/IPのUDPまたはBACnet/SCのTLS接続を確立するので、第三者のBACnet機器へ独立して接続できます。
 
-## 安全な運用
+## 接続範囲と運用
 
-初期設定はloopback限定のローカル管理モードです。ログインを有効にするには、
-先にnamed volumeへ管理者を作成してから認証用Composeを起動してください。
-パスワードは対話入力し、イメージ・コマンド引数・Gitに埋め込みません。
+ログイン画面、ユーザーロール、アカウント設定、セッションCookieはありません。
+接続できるブラウザー/APIクライアントは、構成・バックアップ・証明書管理を含む全操作を利用できます。
+起動前のアカウント作成や認証用Composeは不要です。旧版の追加ComposeとCLIは削除されています。
 
-~~~bash
-docker compose run --rm client bacnet-account /var/lib/bacnet/users.json admin --role admin
-docker compose -f compose.yaml -f compose.auth.yaml up -d
-~~~
+既定のloopback公開を維持してください。LANへ公開する場合は `WORKBENCH_HOST` と
+Host/Origin設定を明示し、信頼できる閉域ネットワークとファイアウォールで到達範囲を制限してください。
+非loopbackへのbindにアカウントやSecure Cookieは要求しません。インターネットへの直接公開は避けてください。
 
-viewerは参照、operatorは通信・書込操作、adminは設定・バックアップ・証明書管理を担当します。
-認証セッションはHttpOnly／SameSite Cookieで保持し、書込解除はセッションごとです。
-アカウント変更後はアプリを再起動して読み直し、既存セッションを失効させます。
+書込解除はアプリ全体で共有する既定600秒の誤操作防止状態です。誰でも解除・再ロックでき、
+通信停止でリセットします。ユーザー別の認可ではありません。個々の書込み確認、
+JSON検証、Host/Origin検証、CIDR制限、非rootコンテナ、読み取り専用rootfsは残しています。
+BACnet/SCの相互TLS証明書も、ログインではなく通信プロトコルの要件として維持します。
 
-非loopbackへHTTPをbindする場合はアカウント設定とSecure Cookieが必須です。
-HTTPSリバースプロキシ、明示的なHost/Origin許可とファイアウォールを構成してください。
-BACnet/UDPや認証なしGUIをインターネットへ公開しないでください。
-
-Host/Origin検証、JSON専用の変更API、CSRF対策ヘッダー、書込み確認、CIDR制限、非rootコンテナ、読み取り専用rootfsを備えますが、認証付き運用でもネットワーク隔離を省略しないでください。ホストネットワークはLinuxを前提とし、Docker Desktopのネットワーク互換性は未検証です。
+既存volumeの構成・永続データ・監査履歴を消す必要はありません。旧アカウントファイルは読み込みません。
+ホストネットワークはLinuxを前提とし、Docker Desktopでのネットワーク互換性は未検証です。
 
 ## 開発と検証
 
