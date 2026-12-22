@@ -1,120 +1,78 @@
-# BACnet Workbench Client
+# BACnet Workbench Client 0.3.1
 
-Dockerで動作する、実BACnet/IP IPv4・IPv6・BACnet/SC通信を行うクライアントです。ブラウザーGUIから機器探索、オブジェクト参照、プロパティ読書き、COV監視、サービス送信、Vendor拡張設定を操作します。
-
-**この版は標準機能の全実装・BTL認証済み製品ではありません。** 対応範囲はGUIの「機能カタログ」と共有コアの `docs/COVERAGE.md` に区分しています。送信スキーマが存在することと、受信側のサービス実装・適合試験合格は別です。
-
-## 0.2で追加した操作
-
-ログイン・アカウント・ユーザー権限はありません。画面を開くとすべての操作を利用できます。
-「運用サービス」でアラーム取得・確認、週間スケジュールと日付例外、Calendar、
-TrendLogのReadRange、Fileの読書きを操作できます。「保守・証明書」では
-WorkbenchスナップショットとBACnet/SC証明書を管理します。
-スナップショットはBACnet標準のDevice Backup/Restoreプロトコルそのものではありません。
-
-サーバー側の永続File／TrendLog、HMAC監査チェーン、SCハブ切替とIPv6通信は、
-同じ固定コアに含まれます。各機能は相手機器の対応範囲と通信仕様に従います。
+Dockerでホストする独立したBACnetクライアントです。ログイン・ユーザー権限はありません。
+IPv4、IPv6 normal node、BACnet/SC、ネイティブMS/TPを共有コアで提供します。
+サーバーのHTTP APIを代理利用せず、クライアント自身が通信します。
 
 ## 起動
 
-Linux Docker EngineとDocker Composeを使用します。初期設定はローカルホストのみで、BACnet通信は手動開始です。
-
-~~~bash
-git clone --branch feat/bacnet-workbench https://github.com/youkan-man/app-bacnet-client.git
+```bash
+git clone https://github.com/youkan-man/app-bacnet-client.git
 cd app-bacnet-client
 docker compose up --build -d
-~~~
+```
 
-ブラウザーで `http://127.0.0.1:8081` を開きます。Device IDは100002、BACnet/UDPは `127.0.0.1:47809` です。「通信を開始」を押し、探索先に試験対象のアドレスを入力してください。
+GUIは `http://<アプリホストのIP>:8081`。既定のWeb listenは `0.0.0.0:8081`、
+BACnet/UDPは独立した `0.0.0.0:47809`、Device IDは100002です。
+同一ホストでは `http://127.0.0.1:8081` でも開けます。ログイン操作は不要です。
+初回の通信開始は手動です。
 
-同じホストでサーバー版を起動した場合、探索先は `127.0.0.1:47808` です。クライアントとサーバーは別Device ID・別UDPポートを使います。同じポートを二重にbindしないでください。
+## Web公開先とBACnet接続先は別設定
 
-## 実機ネットワークへの接続
+「接続・ネットワーク」で次の3つを区別します。
 
-「通信を停止」してから「プロファイル」を編集します。`network.address` にホストの実IPv4アドレスとサブネットを、`allowed_networks` に通信を許可するCIDRを設定します。例:
+- Web公開先：GUI/APIのHTTP listen先。`WORKBENCH_HOST` / `WORKBENCH_PORT` で設定。
+- BACnet側の接続：コンテナから見えるNIC、ローカルIP/UDPポート、方式、BBMD/SC/シリアル設定。
+- 遠隔機器の宛先：保存済み接続先、直接入力するIP/DNS名またはMAC、Device ID。
 
-~~~json
-{
-  "address": "192.0.2.10/24:47809",
-  "mode": "normal",
-  "allowed_networks": ["192.0.2.0/24"],
-  "allow_broadcast": false,
-  "timeout_seconds": 5.0
-}
-~~~
+名前付き接続先は稼働中に保存・編集・削除でき、「使用」で操作画面へ反映します。
+宛先の変更だけなら、WebもBACnetも停止しません。選択はブラウザーごとです。
+IPv4/IPv6のDNS名は各要求で解決します。失敗した書込みを別IPへ自動再送しません。
 
-これはネットワーク部分の例です。192.0.2.0/24は説明用なので、実環境の値に置き換えてください。保存後に通信を再開します。
+BACnetのローカルNICや方式を変更するときは「通信設定を適用」を使います。
+Web画面は維持し、BACnetだけを停止・再接続します。新しい接続が起動できないときは
+旧設定を保存したまま、元の接続への復旧を試みます。COV監視は終了し、書込解除はリセットされます。
+揮発値はプロファイルの初期値へ戻るため、対象と運転状況を確認してください。
 
-初期状態ではユニキャスト探索です。ブロードキャスト探索には `allow_broadcast: true` と探索先 `*` を明示してください。Foreign Device/BBMD設定はライブラリ経由で提供しますが、多拠点での相互接続試験は別途必要です。MS/TP機器へは検証済みのBACnet/IPルーターを用いる構成を検討してください。この版自身はシリアルMS/TPドライバーを実装しません。
+宛先CIDR制限は任意で、空配列が制限なしです。従来のvolumeにloopback/CIDR設定が
+残っている場合は、フォームでNICを選び、不要なCIDR制限を外して適用できます。
+再ビルド・アプリプロセス再起動は不要です。
 
-## 読取り・書込み・監視
+遠隔機器のIPをローカルbind欄へ指定しないでください。ローカルNICはホストまたは
+コンテナに存在するものだけです。別ネットワークにはOSルート/VPN/ファイアウォールと、
+探索方式に応じたBBMD/Foreign Device設定が必要です。アプリはホストのルートを勝手に変更しません。
 
-探索結果の「参照」から対象Deviceのオブジェクトを取得できます。選択したオブジェクトのプロパティ、配列インデックス、現在値を確認し、複数読取りも実行できます。
+## MS/TP
 
-書込みは「書込ロック解除」で600秒間有効化したうえで、対象・JSON値・優先順位を確認して実行します。優先値の解除はチェックボックスでBACnet Nullを送ります。優先順位6は予約用途のため通常操作では選択できません。
+イメージには固定コミットのbacnet-stackからビルドしたネイティブ補助プログラムと
+対応するソースを同梱します。`privileged` は使わず、明示的なデバイスとグループだけを渡します。
 
-COV監視は登録・自動更新・取消しを行い、受信した数値をトレンド表示します。監視トレンドは実際に受信した値であり、サンプル値の自動生成や模擬成功は行いません。操作・通知履歴の保持上限は10000件です。
+```bash
+BACNET_MSTP_DEVICE=/dev/ttyUSB0 BACNET_MSTP_GID=20 \
+docker compose -f compose.yaml -f compose.mstp.yaml up --build -d
+```
 
-「サービス実行」では、インストール済みスタックのサービススキーマを使用してJSON要求を送信します。確認なしサービスは送信済みと応答確認済みを区別します。書込みタイムアウト時は適用結果が不明です。値を読んで確認し、自動的に再送しないでください。
+GIDは実際のシリアルデバイス所有グループへ合わせてください。
+「接続・ネットワーク」でMS/TP、`/dev/bacnet-mstp`、自局MAC、速度を設定します。
+実際のtoken/CRC/APDUを使うPTY試験はありますが、物理RS-485配線・電気特性や
+メーカー実機での適合性を保証するものではありません。
 
-## BACnet/SC・IPv6
+## SC・運用
 
-BACnet/SCは `network.transport: "sc"` と安定したVMAC／Device UUID、
-許可CIDR内のprimary／failover WSSハブを指定します。証明書用volume設定は次を利用します。
+SCはTLS相互認証を行うノードで、運用CA/ハブの自動配備はしません。
+`compose.sc.yaml` で証明書ディレクトリを指定し、証明書画面を使用してください。
+通信証明書はBACnetの機能であり、GUIログインではありません。
 
-~~~bash
-docker compose -f compose.yaml -f compose.sc.yaml up -d
-~~~
+到達できる利用者は全操作を実行できます。LANからのアクセスをlocalhostに制限しませんが、
+公開先のファイアウォールと閉域ネットワークを管理してください。既定Host許可は `*`、
+同一Origin・入力検証・書込み確認は維持します。ログインやロールを再導入しません。
 
-通信停止中にGUIでCSRを作成し、運用CAで署名した証明書とissuerを有効化します。
-秘密鍵はHTTP応答・プロファイル・スナップショットへ含めません。
-TLS 1.3・相互認証を使用し、接続失敗時に平文へフォールバックしません。
-自動CA・本番ハブの配備は行いません。
+## 検証・制限
 
-IPv6は `network.transport: "ipv6"`、`[::1]:47809` のようなアドレスと
-IPv6許可CIDRを設定します。normal nodeを提供しますが、IPv6 BBMD/FDR、
-実ネットワークのmulticast、Docker Desktopの相互運用は未検証です。
+コアは `core.lock.json` と `pyproject.toml` で不変コミットに固定します。
+CIはクライアントAPI、Docker・ネイティブ補助プログラム、独立コンテナ間の探索・読取りを検証します。
+共有コアでLAN HTTP、動的宛先、DNS、再bind失敗時復旧、実ブラウザーと通信試験を実行します。
 
-## 個別仕様の拡張
-
-プロファイルの `vendors` でVendor ID、独自Object Type ID（128以上）、独自Property ID（512以上）、プリミティブ型を宣言します。GUIの追加フォームも利用できます。サーバーとクライアントに同じスキーマをロードしてください。
-
-設定ファイルから任意のPython/JavaScriptや式は実行しません。登録済みVendorスキーマの変更にはプロセス再起動が必要です。独自の実行アルゴリズムやサービス処理は、コード拡張と試験を伴う別の実装です。
-
-## 構成・バージョン固定
-
-本リポジトリはクライアントの起動点、Docker設定、試験を所有します。通信・型検証・GUIの共有コアは `app-bacnet-server` の**不変のコミットSHA**へ固定し、`core.lock.json` と `pyproject.toml` に記録しています。
-
-サーバーのHTTP APIは使用しません。クライアント自身がBACnet/IPのUDPまたはBACnet/SCのTLS接続を確立するので、第三者のBACnet機器へ独立して接続できます。
-
-## 接続範囲と運用
-
-ログイン画面、ユーザーロール、アカウント設定、セッションCookieはありません。
-接続できるブラウザー/APIクライアントは、構成・バックアップ・証明書管理を含む全操作を利用できます。
-起動前のアカウント作成や認証用Composeは不要です。旧版の追加ComposeとCLIは削除されています。
-
-既定のloopback公開を維持してください。LANへ公開する場合は `WORKBENCH_HOST` と
-Host/Origin設定を明示し、信頼できる閉域ネットワークとファイアウォールで到達範囲を制限してください。
-非loopbackへのbindにアカウントやSecure Cookieは要求しません。インターネットへの直接公開は避けてください。
-
-書込解除はアプリ全体で共有する既定600秒の誤操作防止状態です。誰でも解除・再ロックでき、
-通信停止でリセットします。ユーザー別の認可ではありません。個々の書込み確認、
-JSON検証、Host/Origin検証、CIDR制限、非rootコンテナ、読み取り専用rootfsは残しています。
-BACnet/SCの相互TLS証明書も、ログインではなく通信プロトコルの要件として維持します。
-
-既存volumeの構成・永続データ・監査履歴を消す必要はありません。旧アカウントファイルは読み込みません。
-ホストネットワークはLinuxを前提とし、Docker Desktopでのネットワーク互換性は未検証です。
-
-## 開発と検証
-
-~~~bash
-python3.13 -m venv .venv
-. .venv/bin/activate
-pip install -e '.[test]'
-pytest -q
-bacnet-client
-~~~
-
-CIは依存コアの固定、API/GUI配布、Dockerビルド、非root起動、独立コンテナ間の実BACnet探索・読取りを検証します。試験結果はActionsの `bacnet-client-validation` アーティファクトへ保存します。
-
-本番ホストへの自動デプロイやmainへの自動マージは行いません。
+[対応範囲](docs/COVERAGE.md)を参照してください。全標準機能、全リンク/ルーター動作、
+メーカー実機の相互運用、135.1/BTL認証は完了扱いにしていません。
+接続先一覧はSQLiteに保存されますが、現在のWorkbenchスナップショットには含まれません。

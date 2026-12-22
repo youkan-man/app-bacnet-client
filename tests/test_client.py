@@ -17,7 +17,7 @@ def test_core_pin_matches_dependency():
 def test_client_is_independent_bacnet_endpoint():
     profile = default_profile("client")
     assert profile.device.instance == 100002
-    assert profile.network.address == "127.0.0.1:47809"
+    assert profile.network.address == "0.0.0.0:47809"
     assert profile.objects == []
     assert not profile.device.accept_network_writes
     assert not profile.network.allow_broadcast
@@ -71,3 +71,19 @@ def test_client_has_no_login_routes_or_overlay():
             assert "state.identity" not in client.get("/static/app.js").text
     finally:
         store.close()
+
+def test_dynamic_connections_available_without_login():
+    store=Store(":memory:",default_profile("client"))
+    try:
+        settings=Settings(role="client",port=8081)
+        with TestClient(create_app(settings,store),base_url="http://192.0.2.20:8081") as client:
+            network=client.get("/api/network").json()
+            assert network["http"]=={"host":"0.0.0.0","port":8081}
+            assert network["network"]["allowed_networks"]==[]
+            saved=client.post("/api/connections",headers={"X-Workbench-Request":"1"},
+                              json={"name":"Remote site","address":"plant.example:47808"})
+            assert saved.status_code==200 and not client.cookies
+            assert client.get("/api/connections").json()["items"][0]["address"]=="plant.example:47808"
+            assert client.get("/static/connections.js").status_code==200
+            assert 'data-view="connections"' in client.get("/").text
+    finally:store.close()

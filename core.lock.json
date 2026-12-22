@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "repository": "https://github.com/youkan-man/app-bacnet-server",
-  "commit": "a850facf971b42952d9f988486d9e96f0a1697ce",
+  "commit": "2828ca07a889df9bada4d4d13785e8be1f2adc31",
   "package": "bacnet-workbench-core",
-  "version": "0.2.1",
+  "version": "0.3.1",
   "update_policy": "Update this file and pyproject.toml together; run client and core validation before merging."
 }
