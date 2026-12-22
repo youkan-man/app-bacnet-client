@@ -42,6 +42,9 @@ jobs:
           trap 'docker logs bacnet-client-ci > artifacts/client-container.log 2>&1; docker logs bacnet-server-ci > artifacts/server-container.log 2>&1; docker rm -f bacnet-client-ci bacnet-server-ci' EXIT
           .venv/bin/python scripts/container_pair_check.py
           test "$(docker exec bacnet-client-ci id -u)" = "10001"
+          docker exec bacnet-client-ci test -x /usr/local/bin/bacnet-mstp-bridge
+          docker exec bacnet-client-ci test -s /usr/local/share/bacnet-mstp/upstream-source.tar.gz
+          BACNET_MSTP_DEVICE=/dev/ttyUSB0 BACNET_MSTP_GID=20 docker compose -f compose.yaml -f compose.mstp.yaml config > artifacts/compose-mstp.yaml
       - name: Capture tested client source
         if: always()
         run: git archive --format=zip HEAD -o artifacts/bacnet-client-source.zip
