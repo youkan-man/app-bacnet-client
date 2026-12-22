@@ -87,3 +87,23 @@ def test_dynamic_connections_available_without_login():
             assert client.get("/static/connections.js").status_code==200
             assert 'data-view="connections"' in client.get("/").text
     finally:store.close()
+
+
+def test_client_common_target_ui_and_no_confirmation_dialogs():
+    import re
+    store=Store(":memory:",default_profile("client"))
+    try:
+        with TestClient(create_app(Settings(role="client"),store)) as client:
+            html=client.get("/").text
+            assert 'id="activeTarget"' in html
+            for identifier in ["discoveryAddress","browseAddress","browseInstance","covAddress","serviceAddress","alarmAddress","plannerAddress","historyAddress","fileAddress"]:
+                assert 'id="'+identifier+'"' not in html
+            assert not re.search(r"<dialog(?:\s|>)",html,re.I)
+            for asset in ("app","context","connections","operations","hosting","drafts"):
+                source=client.get("/static/"+asset+".js")
+                assert source.status_code==200
+                for forbidden in ("confirmOperation", "showModal(", "beforeunload", "window.confirm("):
+                    assert forbidden not in source.text
+            assert client.get("/api/hosting").status_code==404
+            assert client.post("/api/hosting",headers={"X-Workbench-Request":"1"},json={"name":"Not client capability","instance":200009}).status_code==404
+    finally:store.close()
