@@ -8,7 +8,7 @@ version = "0.5.0"
 description = "Independent Docker-hosted BACnet client with a browser operator interface"
 requires-python = ">=3.13"
 dependencies = [
-  "bacnet-workbench-core @ https://github.com/youkan-man/app-bacnet-server/archive/f8e4f93092c76d1f3585902d182d23f92a58efae.zip",
+  "bacnet-workbench-core @ https://github.com/youkan-man/app-bacnet-server/archive/9d3e3ad4740460885bdf30256e6545c58d40aa39.zip",
 ]
 
 [project.optional-dependencies]
