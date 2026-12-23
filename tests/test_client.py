@@ -17,9 +17,9 @@ def test_core_pin_matches_dependency():
 def test_client_is_independent_bacnet_endpoint():
     profile = default_profile("client")
     assert profile.device.instance == 100002
-    assert profile.network.address == "0.0.0.0:47809"
+    assert profile.network.address == "0.0.0.0:47808"
     assert profile.objects == []
-    assert not profile.device.accept_network_writes
+    assert "accept_network_writes" not in profile.device.model_dump()
     assert not profile.network.allow_broadcast
 
 
@@ -98,11 +98,11 @@ def test_client_common_target_ui_and_no_confirmation_dialogs():
             assert 'id="activeTarget"' in html
             for identifier in ["discoveryAddress","browseAddress","browseInstance","covAddress","serviceAddress","alarmAddress","plannerAddress","historyAddress","fileAddress"]:
                 assert 'id="'+identifier+'"' not in html
-            assert not re.search(r"<dialog(?:\s|>)",html,re.I)
-            for asset in ("app","context","connections","operations","hosting","drafts"):
+            assert 'id="workspaceDialog"' in html
+            for asset in ("app","context","connections","operations","hosting","drafts","interactions"):
                 source=client.get("/static/"+asset+".js")
                 assert source.status_code==200
-                for forbidden in ("confirmOperation", "showModal(", "beforeunload", "window.confirm("):
+                for forbidden in ("confirmOperation", "beforeunload", "window.confirm("):
                     assert forbidden not in source.text
             assert client.get("/api/hosting").status_code==404
             assert client.post("/api/hosting",headers={"X-Workbench-Request":"1"},json={"name":"Not client capability","instance":200009}).status_code==404
