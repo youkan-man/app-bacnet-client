@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bacnet-workbench-client"
-version = "0.5.1"
+version = "0.5.2"
 description = "Independent Docker-hosted BACnet client with a browser operator interface"
 requires-python = ">=3.13"
 dependencies = [
-  "bacnet-workbench-core @ https://github.com/youkan-man/app-bacnet-server/archive/7ac8cd9e09a95a5792ed00d346ea552783f11de2.zip",
+  "bacnet-workbench-core @ https://github.com/youkan-man/app-bacnet-server/archive/9c7d7efd64ba898cfe9918c8273103d0b4bfad6a.zip",
 ]
 
 [project.optional-dependencies]
