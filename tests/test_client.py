@@ -99,7 +99,7 @@ def test_client_common_target_ui_and_no_confirmation_dialogs():
             for identifier in ["discoveryAddress","browseAddress","browseInstance","covAddress","serviceAddress","alarmAddress","plannerAddress","historyAddress","fileAddress"]:
                 assert 'id="'+identifier+'"' not in html
             assert 'id="workspaceDialog"' in html
-            for asset in ("app","context","connections","operations","hosting","drafts","interactions"):
+            for asset in ("app","context","connections","operations","hosting","drafts","interactions","client_workflow"):
                 source=client.get("/static/"+asset+".js")
                 assert source.status_code==200
                 for forbidden in ("confirmOperation", "beforeunload", "window.confirm("):
@@ -124,4 +124,19 @@ def test_categorized_workspace_and_unified_connection_editor():
             assert 'id="mstpEditor"' not in html
             assert client.get("/static/workspace.js").status_code==200
             assert client.get("/static/mstp.js").status_code==404
+    finally:store.close()
+
+
+def test_reviewed_task_scope_and_explicit_actions_are_shipped():
+    store=Store(":memory:",default_profile("client"))
+    try:
+        with TestClient(create_app(Settings(role="client"),store)) as client:
+            html=client.get("/").text
+            for identifier in ("clientTaskContext","clientTaskRecover","clientTaskReturn","dialogTarget"):
+                assert 'id="'+identifier+'"' in html
+            source=client.get("/static/client_workflow.js")
+            assert source.status_code==200
+            assert 'function openObjectTask(' in source.text
+            assert 'function invalidateResult(' in source.text
+            assert 'id="pageBack"' not in html
     finally:store.close()
