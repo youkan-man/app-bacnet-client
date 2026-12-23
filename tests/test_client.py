@@ -20,7 +20,7 @@ def test_client_is_independent_bacnet_endpoint():
     assert profile.network.address == "0.0.0.0:47808"
     assert profile.objects == []
     assert "accept_network_writes" not in profile.device.model_dump()
-    assert not profile.network.allow_broadcast
+    assert profile.network.allow_broadcast
 
 
 def test_client_browser_and_api():
@@ -34,6 +34,20 @@ def test_client_browser_and_api():
             assert client.get("/static/app.js").status_code == 200
             assert client.get("/ready").status_code == 503
             assert client.get("/api/status").json()["role"] == "client"
+    finally:
+        store.close()
+
+
+def test_client_saves_routed_peers_sharing_an_ip_and_mac():
+    store = Store(":memory:", default_profile("client"))
+    addresses = ["2000:0x000002@127.0.0.1:47809", "2001:0x000002@127.0.0.1:47809"]
+    try:
+        with TestClient(create_app(Settings(role="client"), store)) as client:
+            for instance, address in enumerate(addresses, 1):
+                response = client.post("/api/connections", headers={"X-Workbench-Request": "1"},
+                    json={"name": f"Device {instance}", "address": address, "instance": instance})
+                assert response.status_code == 200, response.text
+            assert [item["address"] for item in client.get("/api/connections").json()["items"]] == addresses
     finally:
         store.close()
 
